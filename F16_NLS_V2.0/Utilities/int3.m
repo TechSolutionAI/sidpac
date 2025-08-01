@@ -1,0 +1,94 @@
+function val = int3(x1,x2,x3,x1vec,x2vec,x3vec,dmat)
+%
+%  INT3  Three-dimensional linear interpolation.  
+%
+%  Usage: val = int3(x1,x2,x3,x1vec,x2vec,x3vec,dmat);
+%
+%  Description:
+%
+%    Finds a linearly interpolated value from input 
+%    data matrix dmat, which is tabulated for the values 
+%    in x1vec by row, x2vec by column, and x3vec by page.  
+%    Inputs x1, x2, and x3 are the independent variable
+%    values corresponding to x1vec, x2vec, and x3vec, 
+%    respectively.  Elements of input vectors x1vec, 
+%    x2vec, and x3vec must increase monotonically.  
+%    If x1, x2, and x3 are vectors of values, then val is a vector of
+%    interpolated values with length min([length(x1),length(x2),length(x3)]). 
+%
+%  Input:
+%    
+%      x1 = first independent variable value.  
+%      x2 = second independent variable value.
+%      x3 = third independent variable value.
+%   x1vec = vector of tabulated values for x1.  
+%   x2vec = vector of tabulated values for x2.  
+%   x3vec = vector of tabulated values for x3.  
+%    dmat = length(x1vec) x length(x2vec) x length(x3vec) data matrix.
+%
+%  Output:
+%
+%     val = linear interpolation value for x1, x2, and x3.
+%
+
+%
+%    Calls:
+%      int2.m
+%
+%    Author:  Eugene A. Morelli
+%
+%    History:  
+%      13 Jun 1999 - Created and debugged, EAM.
+%      09 Apr 2014 - Modified to work for vector inputs x1 and x2, EAM.
+%
+%  Copyright (C) Eugene A. Morelli
+%
+%  This software and/or technical data carry no warranty 
+%  of any kind, either expressed, implied, or statutory. 
+%
+%  Please email bug reports or suggestions for improvements to:
+%
+%      e.a.morelli@nasa.gov
+%
+npts=min([length(x1),length(x2),length(x3)]);
+val=zeros(npts,1);
+n3=length(x3vec);
+%
+%  Loop on number of interpolations.
+%
+for n=1:npts,
+%
+%  Find lower bound index for x3.
+%
+  k=find(x3(n)>=x3vec, 1, 'last' );
+%
+%  Set lower bound to 1 when x3 is lower
+%  than all elements of x3vec.
+%
+  if isempty(k)
+    k=1;
+  end
+%
+%  Set upper bound to n3-1, so data can 
+%  be extrapolated at the high end.  
+%
+  k=min(n3-1,k);
+%
+%  Fractional index position of x3.
+%
+  dx3=((x3(n)-x3vec(k))/(x3vec(k+1)-x3vec(k)));
+%
+%  Use 2-D interpolation first to get endpoint
+%  data values for the third independent variable
+%  linear interpolation.
+%
+  t=int2(x1(n),x2(n),x1vec,x2vec,squeeze(dmat(:,:,k)));
+  u=int2(x1(n),x2(n),x1vec,x2vec,squeeze(dmat(:,:,k+1)));
+%
+%  Independent variable x3 linear interpolation.
+%  The dmat data is extrapolated if x3 is outside 
+%  the limits of x3vec.
+%
+  val(n)=t+dx3*(u-t);
+end
+return

@@ -1,0 +1,162 @@
+%
+%  OE_CHK  Computes model outputs for output-error parameter estimation.
+%
+%  Calling GUI: oe_gui.m
+%
+%  Usage: oe_chk;
+%
+%  Description:
+%
+%    Computes model outputs for output-error parameter estimation.
+%
+%  Input:
+%    
+%    fdata = flight data matrix in standard configuration.
+%        t = time vector.
+%      coe = cell structure:
+%            coe.p0     = vector of initial parameter values.
+%            coe.ip     = index vector to select estimated parameters.
+%            coe.ims    = index vector to select measured states.
+%            coe.imo    = index vector to select model outputs.
+%            coe.x0     = initial state vector.
+%            coe.u0     = initial control vector.
+%            coe.fdata  = standard array of measured flight data, 
+%                         geometry, and mass/inertia properties.  
+%            coe.plab   = labels for the parameters.
+%            coe.runopt = dynamic model flag:
+%                         = 1 for longitudinal dynamics
+%                         = 2 for lateral dynamics
+%            coe.dopt   = dimensional parameters flag:
+%                         = 1 for nondimensional parameters 
+%                         = 2 for dimensional parameters
+%
+%  Output:
+%
+%        y = model output vector or matrix.
+%        x = model state vector or matrix.
+%  A,B,C,D = system matrices.
+%   dsname = name of the file that computes the model outputs.
+%       p0 = vector of initial parameter values.
+%        u = input vector or matrix.
+%       x0 = state vector initial condition.
+%        z = measured output vector or matrix.
+%
+
+%
+%    Calls:
+%      oe_psel.m
+%      lsmep.m
+%      oe_tnlonss.m
+%      oe_tlonss.m
+%      oe_tnlatss.m
+%      oe_tlatss.m
+%
+%    Author:  Eugene A. Morelli
+%
+%    History:  
+%      06 Aug 2006 - Created and debugged, EAM.
+%      13 Nov 2007 - Changed dt calculation, EAM.
+%      30 Oct 2009 - Replaced xsmep with lsmep, removed dt calculation, EAM.
+%
+%  Copyright (C) Eugene A. Morelli
+%
+%  This software and/or technical data carry no warranty 
+%  of any kind, either expressed, implied, or statutory. 
+%
+%  Please email bug reports or suggestions for improvements to:
+%
+%      e.a.morelli@nasa.gov
+%
+
+%
+%  Initialization.
+%
+d2r=pi/180.;
+g=32.174;
+npts=length(t);
+%
+%  Dynamic case - longitudinal or lateral.  
+%
+if exist('coe','var') && isfield(coe,'runopt') && isfield(coe,'dopt')
+  runopt=coe.runopt;
+  dopt=coe.dopt;
+  set(guiH.lonlat_popup,'Value',runopt);
+else
+  runopt=get(guiH.lonlat_popup,'Value');
+  coe=oe_psel(fdata,runopt);
+  dopt=coe.dopt;
+end
+%
+%  runopt = dynamics flag
+%           = 1 for longitudinal
+%           = 2 for lateral
+%
+if runopt==1
+%
+%  dopt = dimensional parameters flag
+%         = 1 for nondimensional parameters
+%         = 2 for dimensional parameters
+%
+  if dopt==1
+    dsname='oe_tnlonss';
+  else
+    dsname='oe_tlonss';
+  end
+%
+%  Assemble the input and output data matrices.  
+%
+  z=[fdata(:,2),fdata(:,[4,6,9])*d2r,fdata(:,[11,13])];
+  u=[fdata(:,[14,17])*d2r,ones(npts,1)];
+%
+%  Find smoothed initial states 
+%  from the measurements.  
+%
+  xs=lsmep(z(:,[1:4]));
+  x0=xs(1,:)';
+else
+%
+%  dopt = dimensional parameters flag
+%         = 1 for nondimensional parameters
+%         = 2 for dimensional parameters
+%
+  if dopt==1
+    dsname='oe_tnlatss';
+  else
+    dsname='oe_tlatss';
+  end
+%
+%  Assemble the input and output data matrices.  
+%
+  z=[fdata(:,[3,5,7,8])*d2r,fdata(:,12)];
+  u=[fdata(:,[15,16])*d2r,ones(npts,1)];
+%
+%  Find smoothed initial states 
+%  from the measurements.  
+%
+  xs=lsmep(z(:,[1:4]));
+  x0=xs(1,:)';
+end
+%
+%  Assemble the initial estimated parameter vector
+%  from the information in data structure coe.
+%
+p0=coe.p0(find(coe.ip==1));
+plab=coe.plab;
+%
+%  Start the output-error parameter estimation.
+%
+[y,x,A,B,C,D]=eval([dsname,'(p0,u,t,x0,coe);']);
+%
+%  Use constant measured initial conditions for the 
+%  model outputs that are not computed.  
+%
+oindx=find(coe.imo==1);
+if runopt==1
+  yt=ones(npts,1)*[x0',z(1,[5:6])];
+else
+  yt=ones(npts,1)*[x0',z(1,5)];
+end
+yt(:,oindx)=y;
+y=yt;
+clear yt;
+return
